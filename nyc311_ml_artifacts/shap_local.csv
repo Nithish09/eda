@@ -1,0 +1,42 @@
+feature,shap_value,direction,model_family
+Longitude,1.6661444e-07,Increases predicted log-hours,XGBoost
+Open Data Channel Type,-1.1047907e-05,Decreases predicted log-hours,XGBoost
+Latitude,1.40026805e-05,Increases predicted log-hours,XGBoost
+Created Hour,-1.6824255e-05,Decreases predicted log-hours,XGBoost
+Additional Details,1.8813997e-05,Increases predicted log-hours,XGBoost
+Is Weekend,-3.1713415e-05,Decreases predicted log-hours,XGBoost
+Zip Prev 24h,-6.291209e-05,Decreases predicted log-hours,XGBoost
+Is Holiday,-9.846405e-05,Decreases predicted log-hours,XGBoost
+Building Prior 365d,0.00010063225,Increases predicted log-hours,XGBoost
+Building Past Closed,-0.0001418276,Decreases predicted log-hours,XGBoost
+City Volume So Far Today,0.00035425014,Increases predicted log-hours,XGBoost
+Borough,0.00035713788,Increases predicted log-hours,XGBoost
+Building Past Slow Share,0.00042006146,Increases predicted log-hours,XGBoost
+Near Holiday,-0.0008959323,Decreases predicted log-hours,XGBoost
+Heat Season,-0.0011012999,Decreases predicted log-hours,XGBoost
+Hour Sin,0.0013691889,Increases predicted log-hours,XGBoost
+Month Cos,-0.002057739,Decreases predicted log-hours,XGBoost
+Community Board,0.0027130032,Increases predicted log-hours,XGBoost
+City Recent Log Hours 7d,-0.0038444393,Decreases predicted log-hours,XGBoost
+Council District,0.0045653307,Increases predicted log-hours,XGBoost
+BBL,0.0061820983,Increases predicted log-hours,XGBoost
+Street Name,0.00712823,Increases predicted log-hours,XGBoost
+Building Past Mean Log Hours,0.007720722,Increases predicted log-hours,XGBoost
+Weekday Cos,-0.008192986,Decreases predicted log-hours,XGBoost
+Hour Cos,-0.008346546,Decreases predicted log-hours,XGBoost
+Month Sin,0.011569274,Increases predicted log-hours,XGBoost
+Problem Detail (formerly Descriptor),-0.014401016,Decreases predicted log-hours,XGBoost
+Created Month,-0.020519776,Decreases predicted log-hours,XGBoost
+Building Prior 24h,-0.020880975,Decreases predicted log-hours,XGBoost
+Weekday Sin,-0.022339208,Decreases predicted log-hours,XGBoost
+Hours To Business Time,-0.027108246,Decreases predicted log-hours,XGBoost
+Police Precinct,0.031758748,Increases predicted log-hours,XGBoost
+Incident Zip,0.055894837,Increases predicted log-hours,XGBoost
+Borough Recent Log Hours 7d,-0.0590057,Decreases predicted log-hours,XGBoost
+Weekday Num,-0.060901176,Decreases predicted log-hours,XGBoost
+Hours Since Building Last,-0.0636354,Decreases predicted log-hours,XGBoost
+Borough Open Backlog,0.08590065,Increases predicted log-hours,XGBoost
+City Open Backlog,0.10104666,Increases predicted log-hours,XGBoost
+Created Year,-0.15598989,Decreases predicted log-hours,XGBoost
+City Volume Prev 24h,0.15753117,Increases predicted log-hours,XGBoost
+Building Open Now,0.26349044,Increases predicted log-hours,XGBoost
