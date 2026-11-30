@@ -1,0 +1,4 @@
+params,param_model__learning_rate,param_model__max_depth,param_model__min_child_weight,param_model__subsample,param_model__colsample_bytree,param_model__reg_lambda,param_model__n_estimators,mean_test_MAE_hours,mean_test_RMSE_hours,predictors,rank_test_MAE_hours
+"{""colsample_bytree"": 0.8, ""learning_rate"": 0.1, ""max_depth"": 6, ""min_child_weight"": 1, ""reg_lambda"": 1.0, ""subsample"": 0.8}",0.1,6,1,0.8,0.8,1.0,24,-18.261050016077434,-23.609418184607303,28,1
+"{""colsample_bytree"": 0.8, ""learning_rate"": 0.05, ""max_depth"": 8, ""min_child_weight"": 5, ""reg_lambda"": 1.0, ""subsample"": 0.8}",0.05,8,5,0.8,0.8,1.0,35,-18.29548816428465,-23.568590855072856,28,2
+"{""colsample_bytree"": 0.7, ""learning_rate"": 0.05, ""max_depth"": 10, ""min_child_weight"": 20, ""reg_lambda"": 5.0, ""subsample"": 0.8}",0.05,10,20,0.8,0.7,5.0,50,-18.301113200796873,-23.64823350012785,28,3

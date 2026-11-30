@@ -1,0 +1,42 @@
+feature,mean_abs_shap,model_family
+Building Open Now,0.23684233,XGBoost
+Created Year,0.15623581,XGBoost
+City Open Backlog,0.12960042,XGBoost
+City Volume Prev 24h,0.10743863,XGBoost
+Borough Recent Log Hours 7d,0.082714945,XGBoost
+Borough Open Backlog,0.07195824,XGBoost
+Hours Since Building Last,0.06409341,XGBoost
+Hours To Business Time,0.043826304,XGBoost
+Building Prior 24h,0.039311856,XGBoost
+Incident Zip,0.03896895,XGBoost
+Weekday Num,0.035986073,XGBoost
+Hour Cos,0.018034063,XGBoost
+Building Past Mean Log Hours,0.01779642,XGBoost
+City Recent Log Hours 7d,0.015455016,XGBoost
+BBL,0.0150372125,XGBoost
+Problem Detail (formerly Descriptor),0.014572785,XGBoost
+Street Name,0.014519737,XGBoost
+Police Precinct,0.014398433,XGBoost
+Weekday Sin,0.0118963085,XGBoost
+Created Month,0.008474585,XGBoost
+Month Sin,0.0061543193,XGBoost
+Heat Season,0.0050529945,XGBoost
+Weekday Cos,0.004251075,XGBoost
+Created Hour,0.0027502934,XGBoost
+Council District,0.0026833657,XGBoost
+Month Cos,0.0026553525,XGBoost
+Community Board,0.0025441092,XGBoost
+Hour Sin,0.0021889175,XGBoost
+Building Prior 365d,0.0013638657,XGBoost
+Borough,0.00092905725,XGBoost
+Near Holiday,0.00085409306,XGBoost
+Additional Details,0.0007749985,XGBoost
+Building Past Closed,0.00065746583,XGBoost
+Building Past Slow Share,0.00054516736,XGBoost
+City Volume So Far Today,0.00050208846,XGBoost
+Is Holiday,0.00028852612,XGBoost
+Zip Prev 24h,0.0002313751,XGBoost
+Is Weekend,8.6773325e-05,XGBoost
+Open Data Channel Type,2.767392e-05,XGBoost
+Latitude,4.347062e-06,XGBoost
+Longitude,4.5222416e-07,XGBoost
