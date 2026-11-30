@@ -15,6 +15,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nyc311_features as nf  # 41-predictor models from final_combined_models.ipynb (section 14g)
+
 
 st.set_page_config(
     page_title="NYC 311 Heating ML Dashboard",
@@ -27,6 +32,7 @@ NOTEBOOK_DIR = APP_DIR.parent
 ARTIFACT_ROOT = NOTEBOOK_DIR / "nyc311_ml_artifacts"
 RUN_ROOT = ARTIFACT_ROOT / "hyperparameter_runs"
 DATA_PATH = NOTEBOOK_DIR / "data" / "heating_clean_tableau.csv"
+HISTORY_PATH = ARTIFACT_ROOT / "request_history.parquet"
 
 NUMERIC_FEATURES = [
     "created_year", "created_month", "created_weekday", "created_hour",
@@ -189,13 +195,22 @@ def build_prediction_row(inputs: dict, bundle: dict) -> pd.DataFrame:
     return frame
 
 
+@st.cache_resource(show_spinner="Loading the request history...")
+def load_history(path_string: str) -> "nf.RequestHistory":
+    return nf.RequestHistory.from_parquet(path_string)
+
+
 def predict(bundle: dict, row: pd.DataFrame) -> float:
+    if nf.is_41_bundle(bundle):
+        return float(nf.predict_hours(bundle, row)[0])
     model = bundle["model"]
     prediction_log = float(model.predict(row[FEATURE_COLUMNS])[0])
     return float(max(np.expm1(prediction_log), 0.0))
 
 
 def feature_importance(bundle: dict) -> pd.DataFrame:
+    if nf.is_41_bundle(bundle):
+        return nf.fitted_importance(bundle)
     model = bundle["model"]
     if not hasattr(model, "named_steps"):
         return pd.DataFrame()
@@ -242,6 +257,10 @@ def feature_importance(bundle: dict) -> pd.DataFrame:
 
 
 def shap_for_row(bundle: dict, row: pd.DataFrame) -> pd.DataFrame:
+    if nf.is_41_bundle(bundle):
+        values = nf.contributions(bundle, row).iloc[0]
+        result = values.rename("shap_value").rename_axis("feature").reset_index()
+        return result.assign(abs_shap=lambda d: d["shap_value"].abs()).sort_values("abs_shap", ascending=False)
     import shap
     model = bundle["model"]
     preprocessor = model.named_steps["preprocess"]
@@ -623,8 +642,13 @@ def render_explainability_rich(bundle: Optional[dict], selected_model: str, top_
     st.markdown(f"**Explainability visual 3 — Local SHAP for a representative filing ({selected_model})**")
     if st.button("Calculate local SHAP explanation", key="rich_local_shap"):
         try:
-            inputs = default_inputs()
-            row = build_prediction_row(inputs, bundle)
+            if nf.is_41_bundle(bundle):
+                example = bundle["examples"][0]
+                row = load_history(str(HISTORY_PATH)).features(example_request(example))
+                st.caption(f"Representative filing: {example_label(example)}")
+            else:
+                inputs = default_inputs()
+                row = build_prediction_row(inputs, bundle)
             local = shap_for_row(bundle, row).head(top_k).sort_values("shap_value")
             fig = px.bar(
                 local,
@@ -642,6 +666,153 @@ def render_explainability_rich(bundle: Optional[dict], selected_model: str, top_
             st.warning(f"SHAP could not be calculated for this estimator: {error}")
 
 
+def example_label(example: dict) -> str:
+    return (f"{example['Created Date'][:16]} · {str(example['Borough']).title()} · {example['Incident Address']} · "
+            f"actually closed in {example['Resolution Hours']:.0f} h")
+
+
+def example_request(example: dict) -> pd.DataFrame:
+    """One request in the shape RequestHistory.features() expects, from a stored test-period example."""
+    request = {column: example.get(column, "MISSING") for column in nf.CATEGORICAL}
+    request.update({
+        "Created Date": pd.Timestamp(example["Created Date"]),
+        "Building ID": nf.building_id(example.get("BBL"), example.get("Incident Address"), example.get("Incident Zip")),
+        "Latitude": example.get("Latitude"),
+        "Longitude": example.get("Longitude"),
+    })
+    return pd.DataFrame([request])
+
+
+def render_predict_41(bundle: dict, selected_model: str, selected_predictions: pd.DataFrame, top_k: int) -> None:
+    """Predict tab for the 41-predictor models of final_combined_models.ipynb."""
+    if not HISTORY_PATH.exists():
+        st.warning(f"The request history file is missing ({HISTORY_PATH}). Run section 14g of final_combined_models.ipynb.")
+        return
+    history = load_history(str(HISTORY_PATH))
+    levels = bundle["levels"]
+    examples = bundle.get("examples", [])
+    st.info(
+        f"{selected_model} uses 41 filing-time predictors. You describe the request; the 21 workload, building-history, "
+        f"backlog and recent-speed predictors are counted from the request history as it stood at the filing time "
+        f"(history: {history.first:%d %b %Y} to {history.last:%d %b %Y})."
+    )
+
+    labels = ["Blank form"] + [example_label(example) for example in examples]
+    choice = st.selectbox("Start from a real test-period request (optional)", range(len(labels)),
+                          index=1 if examples else 0, format_func=lambda i: labels[i], key="p41_example")
+    base = examples[choice - 1] if choice > 0 else {}
+
+    def text_value(column, default=""):
+        value = base.get(column, default)
+        return "" if value is None or value == "MISSING" or (isinstance(value, float) and np.isnan(value)) else str(value)
+
+    def pick(label, column, default):
+        options = [value for value in levels[column][:-1]]          # training levels; the last one is the pooled OTHER
+        if "MISSING" not in options:
+            options.append("MISSING")
+        value = base.get(column, default)
+        if value not in options:
+            options = [value] + options
+        return st.selectbox(label, options, index=options.index(value), key=f"p41_{column}_{choice}")
+
+    def number_value(column):
+        value = base.get(column)
+        return None if value is None or (isinstance(value, float) and np.isnan(value)) else float(value)
+
+    start = pd.Timestamp(base["Created Date"]) if base else history.last.normalize() + pd.Timedelta(hours=12)
+    with st.form(f"p41_form_{choice}"):
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            filing_date = st.date_input("Created date", value=start.date())
+            filing_time = st.time_input("Created time", value=start.time().replace(second=0), step=60)
+            borough = pick("Borough", "Borough", "BRONX")
+            incident_zip = st.text_input("Incident ZIP", value=text_value("Incident Zip", "10458"))
+            bbl = st.text_input("BBL (10 digits, optional)", value=text_value("BBL"))
+            address = st.text_input("Incident address (used when there is no BBL)", value=text_value("Incident Address"))
+        with p2:
+            problem_detail = pick("Problem detail", "Problem Detail (formerly Descriptor)", "ENTIRE BUILDING")
+            additional_details = pick("Additional details", "Additional Details", "NO HEAT")
+            channel = pick("Open-data channel", "Open Data Channel Type", "ONLINE")
+            community_board = pick("Community board", "Community Board", "07 BRONX")
+            council_district = pick("Council district", "Council District", "15")
+            police_precinct = pick("Police precinct", "Police Precinct", "Precinct 52")
+        with p3:
+            street_name = st.text_input("Street name", value=text_value("Street Name"))
+            latitude = st.number_input("Latitude", value=number_value("Latitude"), format="%.5f")
+            longitude = st.number_input("Longitude", value=number_value("Longitude"), format="%.5f")
+        submitted = st.form_submit_button("Predict closure time", type="primary")
+
+    if not submitted:
+        return
+    created = pd.Timestamp.combine(filing_date, filing_time)
+    building = nf.building_id(bbl, address, incident_zip)
+    request = pd.DataFrame([{
+        "Created Date": created,
+        "Building ID": building,
+        "Latitude": np.nan if latitude is None else latitude,
+        "Longitude": np.nan if longitude is None else longitude,
+        "Borough": borough,
+        "Incident Zip": nf.normalise_zip(incident_zip),
+        "Community Board": community_board,
+        "Council District": council_district,
+        "Police Precinct": police_precinct,
+        "Open Data Channel Type": channel,
+        "Problem Detail (formerly Descriptor)": problem_detail,
+        "Additional Details": additional_details,
+        "BBL": nf.normalise_bbl(bbl),
+        "Street Name": " ".join(street_name.upper().split()) or "MISSING",
+    }])
+    features = history.features(request)
+    hours = float(nf.predict_hours(bundle, features)[0])
+
+    if created > history.last or created < history.first:
+        st.warning(f"The request history covers {history.first:%d %b %Y} to {history.last:%d %b %Y}. For a request filed outside "
+                   f"that range, the workload, backlog and recent-speed predictors are counted only from the history available.")
+    if building == "MISSING" or not history.knows_building(building):
+        st.caption("This building has no requests in the history, so its track-record predictors are blank; "
+                   "the model treats them as missing, as it did in training.")
+
+    test_predictions = selected_predictions.loc[selected_predictions["split"].eq("test")] if not selected_predictions.empty else selected_predictions
+    residuals = test_predictions["residual_hours"] if "residual_hours" in test_predictions.columns else pd.Series(dtype=float)
+    if residuals.empty:
+        interval = "Unavailable"
+    else:
+        low = max(0.0, hours + float(residuals.quantile(0.10)))
+        high = max(low, hours + float(residuals.quantile(0.90)))
+        interval = f"{low:.1f}–{high:.1f} h"
+    result_cols = st.columns(4)
+    result_cols[0].metric("Predicted closure time", f"{hours:.1f} hours")
+    result_cols[1].metric("Approx. 80% empirical interval", interval)
+    result_cols[2].metric("72-hour flag", "SLOW (>72 h)" if hours > 72 else "UNDER 72 h")
+    result_cols[3].metric("Model", selected_model)
+    if base:
+        st.caption(f"The starting example actually closed in {base['Resolution Hours']:.1f} hours "
+                   f"(this applies only if its details were left unchanged).")
+
+    local = shap_for_row(bundle, features).head(top_k).sort_values("shap_value")
+    fig = px.bar(
+        local,
+        x="shap_value",
+        y="feature",
+        orientation="h",
+        color="shap_value",
+        color_continuous_scale=[[0, PALETTE["teal"]], [0.5, "#D9D9D9"], [1, PALETTE["orange"]]],
+        labels={"shap_value": "Local SHAP value (log-hours)", "feature": "Filing-time feature"},
+        title="Local SHAP explanation for this complaint",
+    )
+    fig.update_layout(height=max(420, top_k * 30), coloraxis_showscale=False)
+    st.plotly_chart(apply_theme(fig), width="stretch")
+
+    with st.expander("Show the 41 predictors for this request"):
+        source = {column: "request history" for column in nf.HISTORY_FEATURES}
+        source.update({column: "calendar" for column in nf.TIME_FEATURES + ["Hours To Business Time", "Is Holiday", "Near Holiday"]})
+        display_row = features.T.reset_index()
+        display_row.columns = ["feature", "value"]
+        display_row["value"] = display_row["value"].astype(str)
+        display_row["computed from"] = display_row["feature"].map(source).fillna("your input")
+        st.dataframe(display_row, width="stretch", hide_index=True)
+
+
 def render_predict_rich(
     selected_model: str,
     selected_path: Optional[Path],
@@ -650,9 +821,17 @@ def render_predict_rich(
 ) -> None:
     st.subheader("Predict closure time for a new complaint")
     if selected_path is None:
-        st.warning("No saved model bundle was found. Run the notebook's ML sections first.")
+        with_bundles = sorted({bundle_family(path) for path in bundle_paths()})
+        if with_bundles:
+            st.warning(f"No saved model bundle for {selected_model}. Pick one of these models in the sidebar to predict: "
+                       f"{', '.join(with_bundles)}.")
+        else:
+            st.warning("No saved model bundle was found. Run the notebook's ML sections first.")
         return
     bundle = load_bundle(str(selected_path))
+    if nf.is_41_bundle(bundle):
+        render_predict_41(bundle, selected_model, selected_predictions, top_k)
+        return
     st.info(
         "Use only information available when the complaint is filed. "
         "Street Name and Additional Details are hidden because they are not required user inputs; "
@@ -754,7 +933,8 @@ def main_rich() -> None:
 
     bundle_families = [bundle_family(path) for path in paths]
     evaluation_families = evaluation["model_family"].dropna().astype(str).tolist() if not evaluation.empty else []
-    available_models = list(dict.fromkeys([family for family in evaluation_families if family in bundle_families] + bundle_families))
+    # Every evaluated model is listed once; models with a saved bundle also get the Predict and fitted-importance views.
+    available_models = list(dict.fromkeys(evaluation_families + bundle_families))
     if not available_models:
         available_models = evaluation_families
     if not available_models:
